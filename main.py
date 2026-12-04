@@ -52,15 +52,15 @@ def logslope(d, w):
 
 
 def feats(g):
-    d = g["daily_visits"]
-    v = g["visits"]
+    d = g.get("daily_visits") or []
+    v = g.get("visits", 0)
     m3 = sum(d[-3:]) / 3.0
     m7 = sum(d[-7:]) / 7.0
     mf = sum(d[:7]) / 7.0
     need = (100000 - v) / 30.0
-    mxd = max(d)
+    mxd = max(d) if d else 0
     nz = sum(1 for y in d if y > 0)
-    favr = max(g["favorites"] / max(1, v), 0.001)
+    favr = max((g.get("favorites") or 0) / max(1, v), 0.001)
     sess = max(g.get("avg_session_min", 0) or 0, 0.1)
     sl7 = logslope(d, 7)
     sl14 = logslope(d, 14)
@@ -73,7 +73,7 @@ def feats(g):
     return [
         bump7, bump7 * fav_c, bump7 * lvl_c, bump7 * ses_c,
         fav_c, ses_c, lvl_c,
-        -clip(math.log(g["days_since_release"] / 45), 0, 2),
+        -clip(math.log(max(g.get("days_since_release") or 1, 1) / 45), 0, 2),
         new, new * fav_c, new * ses_c, new * lvl_c,
         clip(math.log((m3 + 1) / (mxd + 1)), -3, 0),
         bump14,
@@ -92,8 +92,8 @@ def prob(x):
 def week_signal(games):
     rs = []
     for g in games:
-        if g["days_since_release"] >= 90:
-            d = g["daily_visits"]
+        if (g.get("days_since_release") or 0) >= 90:
+            d = g.get("daily_visits") or []
             a = sum(d[:7])
             b = sum(d[-7:])
             if a > 0:
@@ -106,12 +106,14 @@ def week_signal(games):
 
 
 def rank(snap):
-    games = snap["games"]
+    games = snap.get("games") or []
     if week_signal(games) < T_WEEK:
         return []
     scored = []
     for g in games:
-        if g["visits"] < 25000:
+        if not isinstance(g, dict) or "id" not in g:
+            continue
+        if g.get("visits", 0) < 25000:
             scored.append((prob(feats(g)), g["id"]))
     if not scored:
         return []
@@ -127,13 +129,20 @@ def main():
         inp, outp = sys.argv[1], sys.argv[2]
     else:
         ins = sorted(f for f in os.listdir("/input") if f.endswith(".in"))
+        if not ins:
+            os.makedirs("/output", exist_ok=True)
+            with open("/output/empty.out", "w", encoding="utf-8") as f:
+                f.write(json.dumps({"ranked": []}) + "\n")
+            return
         inp = "/input/" + ins[0]
         cid = ins[0][:-3]
         outp = "/output/" + cid + ".out"
     with open(inp, encoding="utf-8") as f:
         snap = json.load(f)
     ans = {"ranked": rank(snap)}
-    os.makedirs(os.path.dirname(outp), exist_ok=True)
+    outdir = os.path.dirname(outp)
+    if outdir:
+        os.makedirs(outdir, exist_ok=True)
     with open(outp, "w", encoding="utf-8") as f:
         f.write(json.dumps(ans) + "\n")
 
