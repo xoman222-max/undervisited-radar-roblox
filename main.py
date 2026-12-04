@@ -58,7 +58,7 @@ def feats(g):
     m7 = sum(d[-7:]) / 7.0
     mf = sum(d[:7]) / 7.0
     need = (100000 - v) / 30.0
-    mxd = max(d) if d else 0
+    mxd = max(d)
     nz = sum(1 for y in d if y > 0)
     favr = max(g["favorites"] / max(1, v), 0.001)
     sess = max(g.get("avg_session_min", 0) or 0, 0.1)
@@ -106,7 +106,7 @@ def week_signal(games):
 
 
 def rank(snap):
-    games = snap.get("games", [])
+    games = snap["games"]
     if week_signal(games) < T_WEEK:
         return []
     scored = []
@@ -127,21 +127,13 @@ def main():
         inp, outp = sys.argv[1], sys.argv[2]
     else:
         ins = sorted(f for f in os.listdir("/input") if f.endswith(".in"))
-        if not ins:
-            # No snapshot to rank: answer empty instead of crashing.
-            os.makedirs("/output", exist_ok=True)
-            with open("/output/empty.out", "w", encoding="utf-8") as f:
-                f.write(json.dumps({"ranked": []}) + "\n")
-            return
         inp = "/input/" + ins[0]
         cid = ins[0][:-3]
         outp = "/output/" + cid + ".out"
     with open(inp, encoding="utf-8") as f:
         snap = json.load(f)
     ans = {"ranked": rank(snap)}
-    outdir = os.path.dirname(outp)
-    if outdir:
-        os.makedirs(outdir, exist_ok=True)
+    os.makedirs(os.path.dirname(outp), exist_ok=True)
     with open(outp, "w", encoding="utf-8") as f:
         f.write(json.dumps(ans) + "\n")
 
